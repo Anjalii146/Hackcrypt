@@ -1,0 +1,16 @@
+node_modules/
+.env
+*.log
+.DS_Store
+*.pyc
+__pycache__/
+dist/
+build/
+.next/
+.vercel/
+*.swp
+.vscode/
+.idea/
+coverage/
+.turbo/
+brain/

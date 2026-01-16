@@ -1,0 +1,13 @@
+fastmcp==0.2.0
+websockets==12.0
+requests==2.31.0
+python-dotenv==1.0.0
+groq==0.4.1
+web3==6.11.3
+
+# Optional: Alternative LLM providers
+# openai==1.7.0
+# anthropic==0.8.1
+
+# Optional: Real Strix integration
+# strix-agent==0.2.1
