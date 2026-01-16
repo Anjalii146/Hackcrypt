@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  target-app:
+    image: bkimminich/juice-shop:v15.1.0
+    container_name: ouroboros-juice-shop
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=unsafe
+    networks:
+      - ouroboros-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  blockchain-node:
+    image: trufflesuite/ganache:latest
+    container_name: ouroboros-blockchain-node
+    ports:
+      - "8545:8545"
+    command: >
+      --server.host 0.0.0.0
+      --wallet.accounts="0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80,100000000000000000000"
+      --chain.chainId=31337
+    networks:
+      - ouroboros-net
+    restart: unless-stopped
+
+networks:
+  ouroboros-net:
+    driver: bridge
