@@ -6,25 +6,25 @@ import { useState, useEffect, useRef } from 'react';
 
 // Mock Data for Red Agent
 const RED_LOGS = [
-    '> Initializing Strix Scanner v2.4...',
-    '> Target Identified: 192.168.1.105 (JuiceShop)',
-    '> Scanning ports... [22, 80, 443, 3000] OPEN',
-    '> [!] VULNERABILITY DETECTED: SQL Injection (High)',
-    '> Exploiting parameter ?user=',
-    "> Payload: ' OR 1=1 --",
-    '> Access Granted. Dumping User Table...',
+    '[14:30:00] > Initializing Strix Scanner v2.4...',
+    '[14:30:02] > Target Identified: 192.168.1.105 (JuiceShop)',
+    '[14:30:05] > Scanning ports... [22, 80, 443, 3000] OPEN',
+    '[14:30:10] > [!] VULNERABILITY DETECTED: SQL Injection (High)',
+    '[14:30:12] > Exploiting parameter ?user=',
+    "[14:30:15] > Payload: ' OR 1=1 --",
+    '[14:30:18] > Access Granted. Dumping User Table...',
 ];
 
 // Mock Data for Blue Agent
 const BLUE_LOGS = [
-    '> Monitoring Network Traffic...',
-    '> Anomaly Detected: High volume of requests from IP 10.0.0.5',
-    '> Threat detected via MCP Protocol.',
-    '> Analyzing Attack Vector: SQLi',
-    '> WAF Bypass attempt confirmed.',
-    '> Generating Patch... (Confidence: 99.8%)',
-    '> [✓] Patch Applied to /src/login.py',
-    '> Blocking IP 10.0.0.5...',
+    '[14:30:00] > Monitoring Network Traffic...',
+    '[14:30:01] > Anomaly Detected: High volume of requests from IP 10.0.0.5',
+    '[14:30:03] > Threat detected via MCP Protocol.',
+    '[14:30:05] > Analyzing Attack Vector: SQLi',
+    '[14:30:08] > WAF Bypass attempt confirmed.',
+    '[14:30:10] > Generating Patch... (Confidence: 99.8%)',
+    '[14:30:12] > [✓] Patch Applied to /src/login.py',
+    '[14:30:15] > Blocking IP 10.0.0.5...',
 ];
 
 // Mock Data for Blockchain Ledger
@@ -36,6 +36,36 @@ const LEDGER_DATA = [
 ];
 
 export default function OperationsGrid() {
+    const [redLogs, setRedLogs] = useState<string[]>(RED_LOGS);
+    const [blueLogs, setBlueLogs] = useState<string[]>(BLUE_LOGS);
+    const [ledgerData, setLedgerData] = useState(LEDGER_DATA);
+
+    useEffect(() => {
+        const fetchData = async () => {
+            try {
+                const response = await fetch('http://localhost:8000/status');
+                if (response.ok) {
+                    const data = await response.json();
+
+                    if (data.red_log) {
+                        setRedLogs(prev => [...prev.slice(-6), data.red_log]);
+                    }
+                    if (data.blue_log) {
+                        setBlueLogs(prev => [...prev.slice(-6), data.blue_log]);
+                    }
+                    if (data.ledger_entry) {
+                        setLedgerData(prev => [...prev.slice(-3), data.ledger_entry]);
+                    }
+                }
+            } catch (error) {
+                console.error("Failed to fetch agent status", error);
+            }
+        };
+
+        const interval = setInterval(fetchData, 1000); // Poll every 1 second
+        return () => clearInterval(interval);
+    }, []);
+
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 w-full max-w-7xl mx-auto">
 
@@ -43,7 +73,7 @@ export default function OperationsGrid() {
             <AgentTerminal
                 title="RED AGENT (STRIX) - LIVE LOGS"
                 icon={<Terminal className="w-4 h-4 text-red-500" />}
-                logs={RED_LOGS}
+                logs={redLogs}
                 color="red"
             />
 
@@ -51,7 +81,7 @@ export default function OperationsGrid() {
             <AgentTerminal
                 title="BLUE AGENT (SYSADMIN) - DEFENSE LOGS"
                 icon={<Shield className="w-4 h-4 text-blue-500" />}
-                logs={BLUE_LOGS}
+                logs={blueLogs}
                 color="blue"
             />
 
@@ -59,7 +89,7 @@ export default function OperationsGrid() {
             <CodeDiffView />
 
             {/* Quadrant 4: Blockchain Audit Ledger */}
-            <BlockchainLedger />
+            <BlockchainLedger data={ledgerData} />
 
         </div>
     );
@@ -74,7 +104,7 @@ function AgentTerminal({ title, icon, logs, color }: { title: string, icon: Reac
         if (scrollRef.current) {
             scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
         }
-    }, []);
+    }, [logs]); // Scroll whenever logs update
 
     const borderColor = color === 'red' ? 'border-red-500/30' : 'border-blue-500/30';
     const glowColor = color === 'red' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(59, 130, 246, 0.1)';
@@ -98,10 +128,9 @@ function AgentTerminal({ title, icon, logs, color }: { title: string, icon: Reac
                         key={i}
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: i * 0.5, duration: 0.3 }}
+                        transition={{ delay: 0.1, duration: 0.3 }}
                         className={log.startsWith('>') ? 'text-gray-300' : 'text-gray-500'}
                     >
-                        <span className="opacity-50 mr-2">{new Date().toLocaleTimeString()}</span>
                         {log}
                     </motion.div>
                 ))}
@@ -161,7 +190,7 @@ function CodeDiffView() {
 }
 
 // Sub-component for Blockchain Ledger
-function BlockchainLedger() {
+function BlockchainLedger({ data }: { data: typeof LEDGER_DATA }) {
     return (
         <div
             className="bg-black/90 rounded-lg p-4 border border-green-500/30 backdrop-blur-sm h-[500px] flex flex-col"
@@ -183,7 +212,7 @@ function BlockchainLedger() {
                         </tr>
                     </thead>
                     <tbody className="text-[11px] font-mono">
-                        {LEDGER_DATA.map((row, i) => (
+                        {data.map((row, i) => (
                             <tr
                                 key={i}
                                 className="border-b border-gray-900/50 text-gray-300 hover:bg-white/5 transition-colors"

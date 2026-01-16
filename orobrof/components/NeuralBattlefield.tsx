@@ -291,11 +291,27 @@ export function NeuralBattlefield({ onSimulateAttack, simulationState }: NeuralB
                 <motion.button
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    onClick={onSimulateAttack}
+                    onClick={async () => {
+                        // Send POST request to start simulation
+                        try {
+                            const response = await fetch('http://localhost:8000/start_simulation', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ target_url: 'http://localhost:3000', mode: 'quick' })
+                            });
+                            if (response.ok) {
+                                const data = await response.json();
+                                console.log('Simulation started:', data);
+                                onSimulateAttack(); // Call the prop callback to update UI state
+                            }
+                        } catch (error) {
+                            console.error('Failed to start simulation:', error);
+                        }
+                    }}
                     disabled={simulationState !== 'IDLE'}
                     className={`px-8 py-3 border-2 font-bold rounded-lg transition-colors ${simulationState !== 'IDLE'
-                            ? 'bg-gray-700/20 border-gray-600 text-gray-500 cursor-not-allowed'
-                            : 'bg-danger/20 border-danger text-danger hover:bg-danger/30'
+                        ? 'bg-gray-700/20 border-gray-600 text-gray-500 cursor-not-allowed'
+                        : 'bg-danger/20 border-danger text-danger hover:bg-danger/30'
                         }`}
                     style={{
                         boxShadow: simulationState === 'IDLE'

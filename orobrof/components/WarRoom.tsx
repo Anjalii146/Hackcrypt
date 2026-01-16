@@ -6,6 +6,7 @@ import { GasStation } from './GasStation';
 import { NeuralBattlefield, SimulationState } from './NeuralBattlefield';
 import { Terminal } from './Terminal';
 import OperationsGrid from './OperationsGrid';
+import ScanInputPanel from './ScanInputPanel';
 import { useOuroborosSocket } from '@/hooks/useOuroborosSocket';
 
 interface TerminalLog {
@@ -140,6 +141,9 @@ export function WarRoom() {
 
                 {/* Gas Station */}
                 <GasStation gasBalance={gasBalance} />
+
+                {/* URL Input Panel */}
+                <ScanInputPanel onScanStart={handleSimulateAttack} />
 
                 {/* Main Grid */}
                 <div className="grid lg:grid-cols-2 gap-6">
