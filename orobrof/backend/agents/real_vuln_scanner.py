@@ -41,12 +41,63 @@ class RealVulnScanner:
         vulnerabilities.extend(self._test_xss())
         vulnerabilities.extend(self._test_open_redirect())
         
+        # Advanced tests (newly added)
+        vulnerabilities.extend(self._check_ssti())
+        vulnerabilities.extend(self._check_rce())
+        
         if mode in ["deep", "full"]:
             # Additional tests for deep scans
             vulnerabilities.extend(self._test_path_traversal())
             vulnerabilities.extend(self._test_sensitive_files())
         
         return vulnerabilities if vulnerabilities else [self._generate_no_vuln_found()]
+
+    def _check_ssti(self) -> List[Dict]:
+        """Check for Server-Side Template Injection"""
+        vulnerabilities = []
+        payloads = ["{{7*7}}", "${7*7}", "<%= 7*7 %>", "{{7*'7'}}"]
+        
+        # Test endpoints (generic)
+        endpoints = ["/?q=", "/search?q=", "/profile?name="]
+        
+        for endpoint in endpoints:
+            for payload in payloads:
+                try:
+                    url = urljoin(self.target_url, endpoint + payload)
+                    res = self.session.get(url, timeout=self.timeout, verify=False)
+                    if "49" in res.text and "7*7" not in res.text:
+                        return [{
+                            "type": "SSTI",
+                            "severity": "CRITICAL",
+                            "location": endpoint,
+                            "description": f"Server-Side Template Injection detected. Calculated '49' from payload '{payload}'.",
+                            "real_scan": True
+                        }]
+                except: pass
+        return []
+
+    def _check_rce(self) -> List[Dict]:
+        """Check for Remote Code Execution"""
+        vulnerabilities = []
+        payloads = ["; id", "| id", "`id`", "$(id)"]
+        
+        endpoints = ["/?cmd=", "/api/ping?ip=", "/shell?c="]
+        
+        for endpoint in endpoints:
+            for payload in payloads:
+                try:
+                    url = urljoin(self.target_url, endpoint + payload)
+                    res = self.session.get(url, timeout=self.timeout, verify=False)
+                    if "uid=" in res.text and "gid=" in res.text:
+                        return [{
+                            "type": "RCE",
+                            "severity": "CRITICAL",
+                            "location": endpoint,
+                            "description": f"Remote Code Execution confirmed. System command '{payload}' executed successfully.",
+                            "real_scan": True
+                        }]
+                except: pass
+        return []
     
     def _test_sql_injection(self) -> List[Dict]:
         """Test for SQL injection vulnerabilities"""

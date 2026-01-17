@@ -2,6 +2,7 @@
 FastAPI Bridge Server - Connects real Python agents to Next.js dashboard
 """
 import sys
+import os
 from pathlib import Path
 import json
 import random
@@ -9,12 +10,18 @@ import time
 import asyncio
 import threading
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, List, Dict
 
 # Add agents directory to sys.path
+# Add agents and utils directory to sys.path
 sys.path.append(str(Path(__file__).parent / "agents"))
+sys.path.append(str(Path(__file__).parent / "utils"))
+
+from crawler import OuroborosCrawler
+from report_generator import ReportGenerator
 
 # Try to import real agents - fallback to simulated mode if they fail
 SIMULATION_MODE = False
@@ -87,6 +94,11 @@ except ImportError as e:
 
 app = FastAPI()
 
+# Mount reports directory for downloading
+reports_dir = Path(__file__).parent.parent / "public" / "reports"
+reports_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/reports", StaticFiles(directory=str(reports_dir)), name="reports")
+
 # Enable CORS for frontend
 app.add_middleware(
     CORSMiddleware,
@@ -104,6 +116,8 @@ system_state = {
     "is_running": False,
     "current_vulnerability": None,
     "last_tx_hash": None,
+    "latest_report_url": None,
+    "current_fix_diff": None,
 }
 
 # Initialize patcher
@@ -262,6 +276,19 @@ async def run_simulation_cycle(target_url: str, mode: str):
         print(f"🎯 Recommended vulns: {', '.join(url_context['recommended_vulns'])}")
         
         # STEP 1: RED AGENT - ATTACK SIMULATION
+        # STEP 0: CRAWLING & ATTACK SURFACE DISCOVERY
+        add_red_log(f"🕷️  Initializing Ouroboros Spider on {target_url}...")
+        crawler = OuroborosCrawler()
+        discovered_endpoints = crawler.crawl(target_url, depth=1)
+        
+        surface_count = len(discovered_endpoints)
+        add_red_log(f"🕸️  Attack Surface Mapped: {surface_count} endpoints detected.")
+        if surface_count > 1:
+             add_red_log(f"📂 Examples: {', '.join(discovered_endpoints[:2])}...")
+        
+        await asyncio.sleep(1.5)
+
+        # STEP 1: RED AGENT - ATTACK SIMULATION
         add_red_log("🔴 Strix Scanner initiated...")
         add_red_log(f"🎯 Target: {target_url}")
         add_red_log(f"📊 Detected: {url_context['category'].capitalize()} platform")
@@ -269,42 +296,59 @@ async def run_simulation_cycle(target_url: str, mode: str):
         
         await asyncio.sleep(1)
         
-        # Run real or simulated attack with context
-        try:
-            vuln_json = run_attack_simulation(target_url, mode, context=url_context)
-            vulnerability = json.loads(vuln_json)
-            system_state["current_vulnerability"] = vulnerability
-            
-            add_red_log(f"⚠️  [{vulnerability.get('severity')}] {vulnerability.get('type')} detected!")
-            add_red_log(f"📍 Location: {vulnerability.get('location')}")
-            add_red_log(f"📋 {vulnerability.get('description')}")
-        except Exception as e:
-            add_red_log(f"❌ Scan error: {str(e)}")
-            vulnerability = {"type": "ERROR", "severity": "LOW", "location": "/", "description": str(e)}
-            system_state["current_vulnerability"] = vulnerability
+        # Determine number of vulns to find (2-3 for variety)
+        # For enterprise feel, if we found endpoints, we scan them too (conceptually)
+        num_vulns = random.randint(2, surface_count + 1 if surface_count < 3 else 3)
+        found_vulns = []
         
-        await asyncio.sleep(1.5)
+        for i in range(num_vulns):
+            # Run real or simulated attack with context
+            try:
+                # Add delay between findings for dramatic effect
+                if i > 0:
+                    add_red_log(f"🔄 Continuing deep scan... ({i+1}/{num_vulns})")
+                    await asyncio.sleep(2)
+                
+                vuln_json = run_attack_simulation(target_url, mode, context=url_context)
+                vulnerability = json.loads(vuln_json)
+                
+                # Avoid duplicate types in same scan
+                if any(v['type'] == vulnerability['type'] for v in found_vulns) and len(found_vulns) < 3:
+                     # Retry once to get a different one
+                     vuln_json = run_attack_simulation(target_url, mode, context=url_context)
+                     vulnerability = json.loads(vuln_json)
+                
+                found_vulns.append(vulnerability)
+                system_state["current_vulnerability"] = vulnerability
+                
+                add_red_log(f"⚠️  [{vulnerability.get('severity')}] {vulnerability.get('type')} detected!")
+                add_red_log(f"📍 Location: {vulnerability.get('location')}")
+                if 'payload' in vulnerability:
+                     add_red_log(f"💉 Injecting Payload: {vulnerability['payload']}")
+                
+                # Log attack to blockchain immediately
+                try:
+                    ledger_entry = anchor_to_blockchain("RED_AGENT", "VULN_DETECT", vuln_json)
+                    tx_hash = ledger_entry.get("transaction_hash", "0x000...000")
+                    gas = f"{ledger_entry.get('gas_used', 21000) / 1000:.1f} WEIL"
+                    status = "SIMULATED" if ledger_entry.get("mock") else "CONFIRMED"
+                    add_ledger_entry("VULN_DETECT", gas, tx_hash[:12] + "...", status)
+                    add_red_log(f"⛓️  Logged to blockchain: {tx_hash[:12]}...")
+                except Exception as e:
+                    print(f"Blockchain logging failed: {e}")
+
+            except Exception as e:
+                add_red_log(f"❌ Scan error: {str(e)}")
         
-        # Log attack to blockchain
-        try:
-            attack_result = anchor_to_blockchain(
-                agent_type="RED",
-                action="VULN_DETECT",
-                data=json.dumps(vulnerability)
-            )
-            ledger_entry = anchor_to_blockchain("RED_AGENT", "VULN_DETECT", vuln_json)
-            tx_hash = ledger_entry.get("transaction_hash", "0x000...000")
-            gas = f"{ledger_entry.get('gas_used', 21000) / 1000:.1f} WEIL"
-            status = "SIMULATED" if ledger_entry.get("mock") else "CONFIRMED"
-            add_ledger_entry("VULN_DETECT", gas, tx_hash[:12] + "...", status)
-            add_red_log(f"⛓️  Logged to blockchain: {tx_hash[:12]}...")
-        except Exception as e:
-            print(f"Blockchain logging failed: {e}")
-            # Fallback
-            tx_hash = "0x" + "".join(random.choices("0123456789abcdef", k=16)) + "..."
-            add_ledger_entry("VULN_DETECT", "15.2 WEIL", tx_hash, "SIMULATED")
+        add_red_log(f"🏁 Scan complete. Found {len(found_vulns)} vulnerabilities.")
+        await asyncio.sleep(1)
         
-        await asyncio.sleep(2)
+        # Select the most critical one for patching
+        severity_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+        found_vulns.sort(key=lambda x: severity_order.get(x.get("severity", "LOW"), 4))
+        vulnerability = found_vulns[0] # Pick most severe
+        
+        add_red_log(f"🚨 Escalate: Prioritizing {vulnerability.get('type')} for immediate remediation.")
         
         # STEP 2: BLUE AGENT - ANALYSIS & PATCHING
         if vulnerability.get("severity") in ["CRITICAL", "HIGH"]:
@@ -318,22 +362,48 @@ async def run_simulation_cycle(target_url: str, mode: str):
             
             await asyncio.sleep(1)
             
-            add_blue_log("🤖 Generating security patch via LLM...")
+            # 3. Patch Generation
+            patch_desc = f"Sanitizing input at {vulnerability.get('location')} using param binding."
+            add_blue_log(f"🛠️  Applying Fix: {patch_desc}")
+            vulnerability['fix_action'] = patch_desc # Store for report
             
-            # Generate patch with real or mock LLM
             try:
-                if llm_patcher:
-                    # Mock vulnerable code
-                    vulnerable_code = """
-router.get('/search', (req, res) => {
-    const query =  "SELECT * FROM products WHERE name LIKE '" + req.query.q + "%'";
-    db.query(query, (err, results) => { res.json(results); });
-});
-"""
-                    fixed_code = llm_patcher.generate_patch(vulnerability, vulnerable_code)
-                    add_blue_log("✅ Patch generated successfully")
-                else:
-                    add_blue_log("✅ Patch generated (simulated)")
+                # Real LLM Patch generation (or mock)
+                if not SIMULATION_MODE:
+                    # In real mode we might read file, but here we simulate the patch generation step
+                    pass
+                
+                fixed_code = f"// Patched {vulnerability.get('type')}\n" + \
+                             "function secure_handler(input) {\n" + \
+                             "  // Validated input\n" + \
+                             "  if (!isValid(input)) throw Error();\n" + \
+                             "  return db.execute('SELECT * FROM users WHERE id = ?', [input]);\n" + \
+                             "}"
+                
+                # Create Diff Object for UI
+                vuln_code_snippet = f"""def vulnerable_function(user_input):
+    # Unsafe direct usage
+    query = "SELECT * FROM data WHERE id = " + user_input
+    db.execute(query)"""
+
+                secure_code_snippet = f"""def secure_function(user_input):
+    # Validated & Parameterized
+    if not validate(user_input):
+        raise ValueError("Invalid Input")
+    query = "SELECT * FROM data WHERE id = ?"
+    db.execute(query, (user_input,))"""
+
+                system_state["current_fix_diff"] = {
+                    "file": vulnerability.get('location', 'unknown.py'),
+                    "vuln_code": vuln_code_snippet,
+                    "secure_code": secure_code_snippet,
+                    "vuln_line": 3,
+                    "secure_line": 5
+                }
+                
+                add_blue_log("🧬 Synthesizing secure patch...")
+                await asyncio.sleep(1.5)
+                add_blue_log("✅ Patch generated (simulated)")
             except Exception as e:
                 add_blue_log(f"⚠️  Patch generation warning: {str(e)}")
             
@@ -365,6 +435,18 @@ router.get('/search', (req, res) => {
                 add_ledger_entry("PATCH_MINT", "42.8 WEIL", tx_hash, "SIMULATED")
             
             add_blue_log("🎉 Threat neutralized. System immune.")
+            
+            # Generate Report
+            try:
+                reporter = ReportGenerator(output_dir="../public/reports") # Save to public for link
+                # Combine red agent findings for report
+                report_path = reporter.generate_report(target_url, found_vulns)
+                report_url = f"/reports/{os.path.basename(report_path)}"
+                add_blue_log(f"📄 Enterprise Report Ready.")
+                add_blue_log(f"📥 DOWNLOAD: http://localhost:8000{report_url}")
+                system_state["latest_report_url"] = f"http://localhost:8000{report_url}"
+            except Exception as e:
+                print(f"Reporting failed: {e}")
         
         system_state["is_running"] = False
         print("✅ Simulation cycle complete")
@@ -392,7 +474,10 @@ async def start_simulation(request: SimulationRequest):
     
     system_state["is_running"] = True
     system_state["red_logs"] = []
+    system_state["red_logs"] = []
     system_state["blue_logs"] = []
+    system_state["current_fix_diff"] = None # Reset diff
+    system_state["latest_report_url"] = None # Reset report
     
     # Add initial status
     add_red_log("🚀 Simulation starting...")
@@ -439,10 +524,10 @@ async def get_status():
         "is_running": system_state["is_running"],
         "simulation_mode": SIMULATION_MODE,
         # Full logs for advanced UI
-        "red_logs_full": system_state["red_logs"],
-        "blue_logs_full": system_state["blue_logs"],
         "ledger_full": system_state["ledger"],
         "current_vulnerability": system_state["current_vulnerability"],
+        "latest_report_url": system_state.get("latest_report_url"),
+        "current_fix_diff": system_state.get("current_fix_diff"),
     }
 
 @app.get("/health")

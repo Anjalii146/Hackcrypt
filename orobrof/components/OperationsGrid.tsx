@@ -1,7 +1,7 @@
 'use client';
 
-import { Terminal, Shield, FileDiff, Link as LinkIcon, Lock, Unlock } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Terminal, Shield, FileDiff, Link as LinkIcon, Lock, Unlock, Download } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useEffect, useRef } from 'react';
 
 // Mock Data for Red Agent
@@ -39,6 +39,8 @@ export default function OperationsGrid() {
     const [redLogs, setRedLogs] = useState<string[]>(RED_LOGS);
     const [blueLogs, setBlueLogs] = useState<string[]>(BLUE_LOGS);
     const [ledgerData, setLedgerData] = useState(LEDGER_DATA);
+    const [reportUrl, setReportUrl] = useState<string | null>(null);
+    const [fixDiff, setFixDiff] = useState<any>(null); // Dynamic fix data
 
     useEffect(() => {
         const fetchData = async () => {
@@ -55,6 +57,12 @@ export default function OperationsGrid() {
                     }
                     if (data.ledger_entry) {
                         setLedgerData(prev => [...prev.slice(-3), data.ledger_entry]);
+                    }
+                    if (data.latest_report_url) {
+                        setReportUrl(data.latest_report_url);
+                    }
+                    if (data.current_fix_diff) {
+                        setFixDiff(data.current_fix_diff);
                     }
                 }
             } catch (error) {
@@ -86,7 +94,24 @@ export default function OperationsGrid() {
             />
 
             {/* Quadrant 3: Code Patch "Diff" View */}
-            <CodeDiffView />
+            <CodeDiffView diffData={fixDiff} />
+
+            {/* Report Download Button (Floating or Integrated) */}
+            <AnimatePresence>
+                {reportUrl && (
+                    <motion.a
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 20 }}
+                        href={reportUrl}
+                        download
+                        className="fixed bottom-8 right-8 bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-full font-bold shadow-lg shadow-blue-500/30 flex items-center gap-2 z-50 border border-blue-400"
+                    >
+                        <Download className="w-5 h-5" />
+                        DOWNLOAD FULL SECURITY REPORT
+                    </motion.a>
+                )}
+            </AnimatePresence>
 
             {/* Quadrant 4: Blockchain Audit Ledger */}
             <BlockchainLedger data={ledgerData} />
@@ -145,7 +170,18 @@ function AgentTerminal({ title, icon, logs, color }: { title: string, icon: Reac
 }
 
 // Sub-component for Code Diff
-function CodeDiffView() {
+function CodeDiffView({ diffData }: { diffData: any }) {
+    // Default / Placeholder State
+    const defaultVuln = {
+        file: "src/login.py",
+        vuln_code: 'query = "SELECT * FROM users WHERE user=\'" + u + "\'"\ncursor.execute(query)',
+        secure_code: 'query = "SELECT * FROM users WHERE user=?"\ncursor.execute(query, (user,))',
+        vuln_line: 1,
+        secure_line: 1
+    };
+
+    const data = diffData || defaultVuln;
+
     return (
         <div
             className="bg-black/90 rounded-lg p-4 border border-purple-500/30 backdrop-blur-sm h-[500px] flex flex-col"
@@ -162,13 +198,11 @@ function CodeDiffView() {
                     <div className="absolute top-2 right-2 bg-red-900/50 text-red-200 px-1.5 py-0.5 rounded text-[9px] flex items-center gap-1 border border-red-500/30">
                         <Unlock className="w-2 h-2" /> VULNERABLE
                     </div>
-                    <div className="text-gray-500 mb-2">// src/login.py</div>
-                    <div className="text-blue-300">def <span className="text-yellow-200">login</span>(user, password):</div>
-                    <div className="pl-4 text-gray-400"># Legacy Auth Logic</div>
-                    <div className="pl-4 bg-red-900/20 border-l-2 border-red-500 text-gray-300 my-1 py-1">
-                        query = <span className="text-orange-300">"SELECT * FROM users WHERE user='"</span> + u + <span className="text-orange-300">"'"</span>
-                    </div>
-                    <div className="pl-4 text-gray-400">cursor.execute(query)</div>
+                    <div className="text-gray-500 mb-2">// {data.file}</div>
+
+                    <pre className="text-gray-300 whitespace-pre-wrap font-mono">
+                        {data.vuln_code}
+                    </pre>
                 </div>
 
                 {/* Secured Side */}
@@ -176,13 +210,11 @@ function CodeDiffView() {
                     <div className="absolute top-2 right-2 bg-green-900/50 text-green-200 px-1.5 py-0.5 rounded text-[9px] flex items-center gap-1 border border-green-500/30">
                         <Lock className="w-2 h-2" /> SECURED
                     </div>
-                    <div className="text-gray-500 mb-2">// src/login.py</div>
-                    <div className="text-blue-300">def <span className="text-yellow-200">login</span>(user, password):</div>
-                    <div className="pl-4 text-gray-400"># Patched via Blue Agent</div>
-                    <div className="pl-4 bg-green-900/20 border-l-2 border-green-500 text-gray-300 my-1 py-1">
-                        query = <span className="text-orange-300">"SELECT * FROM users WHERE user=?"</span> <span className="text-green-400">// Param</span>
-                    </div>
-                    <div className="pl-4 text-gray-400">cursor.execute(query, (user,))</div>
+                    <div className="text-gray-500 mb-2">// {data.file}</div>
+
+                    <pre className="text-gray-300 whitespace-pre-wrap font-mono">
+                        {data.secure_code}
+                    </pre>
                 </div>
             </div>
         </div>

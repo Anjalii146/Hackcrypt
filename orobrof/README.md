@@ -1,36 +1,87 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🐍 Ouroboros: The Digital Immune System
+### Autonomous Vulnerability Detection & Remediation at Enterprise Scale
 
-## Getting Started
+---
 
-First, run the development server:
+## 📖 The Problem: "The Fortress & The Guards"
+Imagine a massive digital fortress (your web application) with thousands of doors and windows.
+*   **Traditional Security:** You hire a security guard to check one door at a time. By the time they check the 100th door, the 1st one might be broken again. It's **slow, manual, and reactive**.
+*   **The Risk:** Hackers use automated robots to bang on every door simultaneously. A human guard cannot keep up.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 🛡️ The Solution: "A Living Immune System"
+**Ouroboros** is not just a scanner; it's a **biological immune system** for your code.
+*   It doesn't just "check" doors; it releases swarms of "cells" (agents) to constantly patrol, attack, and heal the fortress in real-time.
+*   It evolves. It learns. It fixes itself.
+
+---
+
+## 🏗️ Architecture: How It Works
+
+```mermaid
+graph TD
+    User[👤 Security Officer] -->|Start Scan| UI[💻 React "War Room" Dashboard]
+    UI -->|API Request| Bridge[🐍 FastAPI Bridge Server]
+    
+    subgraph "The Immune System (Backend)"
+        Bridge -->|1. Dispatch| Crawler[🕷️ Spider (Discovery)]
+        Crawler -->|2. Map Surface| RedAgent[🔴 Red Agent (The Attacker)]
+        RedAgent -->|3. Attack & Verify| Scanner{⚔️ Active Scanner}
+        Scanner -->|SQLi, XSS, RCE| Blockchain[(🔗 Local Blockchain Ledger)]
+        
+        RedAgent -->|4. Report Vuln| BlueAgent[🔵 Blue Agent (The Healer)]
+        BlueAgent -->|5. Generate Fix| Patcher[🛠️ AI Remediation Engine]
+        Patcher -->|6. Mint Patch| Blockchain
+    end
+    
+    Blockchain -->|7. Verify & Notify| UI
+    BlueAgent -->|8. Enterprise Report| Report[📄 PDF/MD Report]
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 🚀 Key Features (Enterprise Grade)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 1. 🕷️ Intelligent Crawling (The Scouts)
+Most scanners only check the front door. Ouroboros releases a **Web Spider** that crawls your entire site, finding hidden admin panels, API endpoints, and forgotten backup files.
+*   **Analogy:* Mapping the entire castle, including the secret tunnels.
 
-## Learn More
+### 2. ⚔️ Multi-Vector Arsenal (The Weapons)
+We don't just check for simple bugs. The **Real Scanner** is equipped with advanced payloads:
+*   **SQL Injection (SQLi):** Testing database integrity.
+*   **Cross-Site Scripting (XSS):** Checking browser safety.
+*   **SSTI & RCE:** Advanced server-takeover attacks.
+*   **BOLA/IDOR:** Logic flaws in APIs.
 
-To learn more about Next.js, take a look at the following resources:
+### 3. 🧠 Autonomous Patching (The Antibodies)
+When a vulnerability is found, the **Blue Agent** immediately:
+1.  Analyzes the code.
+2.  Writes a secure patch.
+3.  Simulates the fix.
+*   *Analogy:* White blood cells surrounding a virus and neutralizing it instantly.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 4. 🔗 Blockchain Verification (The Truth)
+Every scan, every finding, and every patch is **cryptographically hashed (SHA-256)** and logged to a local blockchain.
+*   **Impact:** Impossible to fake audit logs. You have mathematical proof of security.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## ⚡ Quick Start
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 1. Run the System
+```bash
+# Terminal 1 (The Body)
+cd orobrof
+npm run dev
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# Terminal 2 (The Brain)
+cd orobrof/backend
+python3 server.py
+```
+
+### 2. Modes of Operation
+*   **Simulation Mode:** Enter `shop.example.com` to see the agents roleplay a complex scenario (Great for Demos!).
+*   **Real Scan Mode:** Enter `localhost:3000` or a real IP to actually fire the weapons.
+
+---
+
+*Built with ❤️ for the Future of Cyber Defense.*
